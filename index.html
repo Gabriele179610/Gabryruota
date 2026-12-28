@@ -175,7 +175,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),eur=n=>n.t
 const base=c=>c.normalize('NFD')[0].toUpperCase(),isL=c=>/[A-Z]/.test(base(c));
 const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let used=rd('gr-usate',[]),S,T,K;
-const VER=9,fresh=c=>({ver:VER,scr:'setup',cfg:c||{names:['Giocatore 1','Giocatore 2'],mode:'comune',n:5,alt:false,vow:'una',pool:'nuove'}});
+const VER=10,fresh=c=>({ver:VER,scr:'setup',cfg:c||{names:['Giocatore 1','Giocatore 2'],mode:'comune',n:5,alt:false,vow:'una',pool:'nuove'}});
 const wall=()=>S.cfg.mode==='comune'?S.pot:S.pl[S.turn].pot;
 const pay=n=>{S.cfg.mode==='comune'?S.pot+=n:S.pl[S.turn].pot+=n};
 const ph=()=>FR.find(f=>f.id===S.list[S.r]).frase,has=l=>[...ph()].filter(c=>base(c)===l).length;
@@ -220,32 +220,79 @@ function call(l){if(S.called.includes(l))return;const vow=VOC.includes(l);if(!(v
  if(!blanks().length)return finish(S.turn);
  S.msg=(k>1?k+' volte la ':'Una ')+l+(buy?'!':': più '+eur(k*S.val)+'!');if(S.cfg.mode==='comune')return next(S.msg);draw()}
 const NET=self===top&&/^http/.test(location.protocol)&&!window.claude,CODE=NET&&/^#[A-Z]{5}$/.test(location.hash)?location.hash.slice(1):'';
-let me=0,E={on:false,cur:0,d:{}},peer=null,conn=null,cs=new Map(),last='',shown=0,nmsg='',joined=false;
+let me=0,E={on:false,cur:0,d:{}},last='',shown=0,nmsg='',joined=false;
 const ED=()=>S.net?E:S,dr=()=>S.net?E.d:S.pl[S.who].d,wh=()=>S.net?me:S.who;
 const editing=()=>S.scr==='game'&&(S.phase==='guess'?!S.net||S.who===me:S.net?E.on:S.phase==='try');
 let sent='';const sync=()=>{if(!S.net||S.scr!=='game'||S.phase!=='guess'||S.who!==me)return;const j=JSON.stringify([S.r,S.till>0,E.d,E.cur]);if(j===sent)return;sent=j;send('typ',{d:{...E.d},cur:E.cur})};
 const clean=v=>{const b=blanks(),o={};if(v&&typeof v==='object')for(const i of b)if(typeof v[i]==='string'&&v[i].length===1&&ALL.includes(v[i])&&!S.called.includes(v[i]))o[i]=v[i];return o};
 function tidy(){if(!editing())return;const d=dr(),b=blanks();for(const i in d)if(S.called.includes(d[i])||!b.includes(+i))delete d[i];if(!b.includes(ED().cur))ED().cur=b.find(x=>!d[x])??b[0]}
 const lib=async(g,u)=>{for(const x of u){if(self[g])return;await new Promise(r=>{const e=document.createElement('script');e.src=x;e.onload=e.onerror=r;document.head.append(e)})}if(!self[g])throw 0};
-const libP=()=>lib('Peer',['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.3/dist/peerjs.min.js']);
 const libQ=()=>lib('qrcode',['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js']);
-const link=()=>location.href.split('#')[0]+'#'+S.code,awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
-function cast(force){if(!S.net||CODE)return;const j=JSON.stringify(S);if(j===last&&!force)return;last=j;for(const c of cs.values())if(c.open)c.send({s:j,left:S.till?S.till-Date.now():0})}
-async function host(){if(peer)return;nmsg='Apro la stanza…';draw();try{await Promise.all([libP(),libQ()])}catch{nmsg='Non riesco a collegarmi. Controlla internet e ricarica la pagina.';return draw()}
- const p=peer=new Peer('gabriruota-'+S.code);awake();p.on('open',()=>{nmsg='';draw()});
- p.on('error',e=>{if(e.type==='unavailable-id'||e.type==='network'||e.type==='server-error'){nmsg='Riprovo a collegarmi…';draw();p.destroy();if(peer===p){peer=null;setTimeout(()=>S.net&&host(),3000)}}});
- p.on('disconnected',()=>{if(!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch{}},1500)});
- p.on('connection',c=>{let id;c.on('data',m=>{if(m?.join){id=String(m.join).slice(0,40);const k=S.ids.indexOf(id),wait=S.scr==='setup'||S.scr==='lobby';
-   if(k<0){if(!wait)return c.send({no:'La partita è già iniziata.'});if(S.ids.length>=8)return c.send({no:'La stanza è piena.'});S.ids.push(id);S.cfg.names.push(String(m.name||'Ospite').slice(0,16))}
-   else if(wait&&m.name)S.cfg.names[k]=String(m.name).slice(0,16);
-   cs.set(id,c);draw();cast(true)}else if(id&&m?.a)act(m.a,m.v,S.ids.indexOf(id))});
-  c.on('close',()=>{if(cs.get(id)!==c)return;cs.delete(id);const k=S.ids.indexOf(id);if(k>0&&(S.scr==='setup'||S.scr==='lobby')){S.ids.splice(k,1);S.cfg.names.splice(k,1);draw()}})})}
+const link=()=>location.href.split(/[?#]/)[0]+'?v=10#'+S.code,awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+/* ---------- collegamento tra i telefoni: lo stesso di GabriQuiz e GabriPrezzo (due servizi in parallelo, messaggi cifrati) ---------- */
+const BROKERS=window.__brokers||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const te=new TextEncoder(),td=new TextDecoder(),rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x%31]).join('');
+class Mq{
+  constructor(url,topic,onmsg,onstate){Object.assign(this,{url,topic,onmsg,onstate,up:false,wait:800,dead:false});this.open()}
+  str(s){const b=te.encode(s);return[b.length>>8,b.length&255,...b]}
+  pack(h,head,body=new Uint8Array){let n=head.length+body.length;const l=[];do{const b=n%128;n=n>>7;l.push(n?b|128:b)}while(n);const o=new Uint8Array(1+l.length+head.length+body.length);o[0]=h;o.set(l,1);o.set(head,1+l.length);o.set(body,1+l.length+head.length);return o}
+  open(){
+    if(this.dead)return;let ws;try{ws=new WebSocket(this.url,'mqtt')}catch{return this.retry()}
+    this.ws=ws;ws.binaryType='arraybuffer';let buf=new Uint8Array;this.rx=Date.now();
+    const late=setTimeout(()=>{if(!this.up)ws.close()},9000);
+    ws.onopen=()=>ws.send(this.pack(0x10,[0,4,77,81,84,84,4,2,0,45,...this.str('r'+rid(18))]));
+    ws.onmessage=e=>{
+      this.rx=Date.now();const x=new Uint8Array(e.data),j=new Uint8Array(buf.length+x.length);j.set(buf);j.set(x,buf.length);buf=j;
+      for(;;){let p=1,n=0,m=1,b;if(buf.length<2)return;do{if(p>=buf.length)return;b=buf[p++];n+=(b&127)*m;m*=128}while(b&128);
+        if(buf.length<p+n)return;const t=buf[0]>>4,qos=(buf[0]>>1)&3,d=buf.slice(p,p+n);buf=buf.slice(p+n);
+        if(t===2){if(d[1])ws.close();else ws.send(this.pack(0x82,[0,1,...this.str(this.topic),0]))}
+        else if(t===9){this.up=true;this.wait=800;clearTimeout(late);this.onstate()}
+        else if(t===3)this.onmsg(d.slice(2+(d[0]<<8|d[1])+(qos?2:0)))}};
+    ws.onclose=()=>{clearTimeout(late);if(this.ws!==ws)return;clearInterval(this.ping);this.up=false;this.onstate();this.retry()};
+    clearInterval(this.ping);this.ping=setInterval(()=>{if(!this.up)return;if(Date.now()-this.rx>50000)return ws.close();ws.send(new Uint8Array([0xc0,0]))},20000)}
+  retry(){if(this.dead)return;clearTimeout(this.rt);this.rt=setTimeout(()=>this.open(),this.wait);this.wait=Math.min(this.wait*1.7,8000)}
+  wake(){if(!this.dead&&(!this.ws||this.ws.readyState>1)){clearTimeout(this.rt);this.wait=800;this.open()}}
+  pub(topic,body){if(this.up&&this.ws.readyState===1)this.ws.send(this.pack(0x30,this.str(topic),body))}
+  stop(){this.dead=true;clearTimeout(this.rt);clearInterval(this.ping);const w=this.ws;this.ws=null;w?.close()}
+}
+/* La chiave nasce dal codice della stanza: i servizi non possono leggere i messaggi. */
+class Rete{
+  constructor(room,org,cb,onstate){Object.assign(this,{cb,org,onstate,cl:[],seen:new Set});this.avvia(room)}
+  async avvia(room){
+    const h=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(s)));
+    this.key=await crypto.subtle.importKey('raw',await h('chiave:'+room),'AES-GCM',false,['encrypt','decrypt']);
+    const base='gruota/'+[...await h('stanza:'+room)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('')+'/';
+    if(this.fine)return;this.out=base+(this.org?'h':'p');
+    this.cl=BROKERS.map(u=>new Mq(u,base+(this.org?'p':'h'),b=>this.arrivo(b),()=>{if(!this.fine)this.onstate()}))}
+  async arrivo(b){let m;try{m=JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},this.key,b.slice(12))))}catch{return}
+    if(this.fine||!m?.o||this.seen.has(m.m))return;this.seen.add(m.m);if(this.seen.size>600)this.seen=new Set([...this.seen].slice(-200));this.cb(m.o)}
+  get su(){return this.cl.some(c=>c.up)}
+  async manda(o){if(!this.su)return;const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},this.key,te.encode(JSON.stringify({o,m:rid(10)})))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);this.cl.forEach(x=>x.pub(this.out,b))}
+  sveglia(){this.cl.forEach(c=>c.wake())}
+  chiudi(){this.fine=true;this.cl.forEach(c=>c.stop())}
+}
+let net=null,qn=0,tn=0,since=0;const last_=new Map(),ult=new Map();
+function cast(force){if(!S.net||CODE||!net)return;const j=JSON.stringify(S);if(j===last&&!force)return;last=j;net.manda({s:j,left:S.till?S.till-Date.now():0,q:qn=Math.max(qn+1,Date.now())})}
+function stato(){const n=net?.su?(CODE?'Cerco la stanza '+CODE+'…':''):CODE?'Mi collego…':'Apro la stanza…';if(n!==nmsg||S.scr==='game'){nmsg=n;draw()}if(net?.su){CODE?ciao():cast(true)}}
+async function host(){if(net)return;libQ().then(()=>S.scr==='lobby'&&draw(),()=>{});awake();since=Date.now();nmsg='Apro la stanza…';
+ net=new Rete(S.code,true,m=>{const id=String(m.id||'').slice(0,40);if(!id||id==='host')return;const k=S.ids.indexOf(id),wait=S.scr==='setup'||S.scr==='lobby';
+  if(m.join!==undefined){last_.set(id,Date.now());const nm=String(m.join||'Ospite').slice(0,16);
+   if(k<0){if(!wait)return net.manda({no:'La partita è già iniziata.',id});if(S.ids.length>=8)return net.manda({no:'La stanza è piena.',id});S.ids.push(id);S.cfg.names.push(nm);draw();cast(true)}
+   else if(m.hi)cast(true);return}
+  if(k<0||!m.a)return;last_.set(id,Date.now());if(m.a==='typ'){if(m.n<=(ult.get(id)||0))return;ult.set(id,m.n)}act(m.a,m.v,k)},stato);draw()}
+const ciao=hi=>net?.manda({id:cid,join:rd('gr-nome','Ospite'),hi:me<0||hi?1:0});
 const cid=rd('gr-id','')||Math.random().toString(36).slice(2)+Date.now().toString(36);
-async function join(){joined=true;nmsg='Mi collego…';draw();try{await libP()}catch{nmsg='Non riesco a collegarmi. Controlla internet e riprova.';joined=false;return draw()}
- wr('gr-id',cid);awake();const again=()=>{if(!joined)return;joined='x';nmsg='Collegamento perso, riprovo…';draw();setTimeout(()=>{joined=true;try{peer?.destroy()}catch{}dial()},2500)};
- let busy=0;function dial(){busy=0;const lost=()=>{if(!busy++)again()};const p=peer=new Peer();p.on('error',lost);p.on('open',()=>{const c=conn=p.connect('gabriruota-'+CODE,{reliable:true});
-  c.on('open',()=>c.send({join:cid,name:rd('gr-nome','Ospite')}));c.on('close',lost);
-  c.on('data',m=>{if(m.no){joined=false;nmsg=m.no;return draw()}const r0=S.r,g0=S.scr;S=JSON.parse(m.s);if(m.left)S.till=Date.now()+m.left;me=S.ids.indexOf(cid);nmsg='';if(S.r!==r0||g0!==S.scr)E={on:false,cur:0,d:{}};draw();if(S.till)clock()})})}dial()}
+function join(){joined=true;me=-1;since=Date.now();nmsg='Mi collego…';wr('gr-id',cid);awake();draw();let q0=0,ls='';net?.chiudi();
+ net=new Rete(CODE,false,m=>{if(m.no){if(m.id===cid&&me<0){joined=false;nmsg=m.no;net.chiudi();net=null;draw()}return}
+  if(!m.s||m.q<=q0)return;q0=m.q;const n=JSON.parse(m.s),i=n.ids?.indexOf(cid)??-1;if(i<0){me=-1;return ciao()}
+  since=Date.now();const till=m.left>0?Date.now()+m.left:0;if(m.s===ls){if(S.till&&till)S.till=till;if(nmsg){nmsg='';draw()}return}ls=m.s;
+  const r0=S.r,g0=S.scr;S=n;S.till=till;me=i;nmsg='';if(S.r!==r0||g0!==S.scr)E={on:false,cur:0,d:{}};draw();if(S.till)clock()},stato)}
+/* battito: tiene viva la stanza e recupera da solo i messaggi persi */
+setInterval(()=>{if(!net)return;const t=Date.now();
+ if(CODE){ciao(t-since>9000);if(joined&&t-since>14000){const n=!net.su?'Internet non risponde. Controlla la connessione, continuo a provare…':me<0||S.scr!=='game'?'Non trovo la stanza '+CODE+'. Chi l’ha creata deve tenere aperta la schermata del gioco.':'Aspetto il telefono di chi ha creato la partita…';if(n!==nmsg){nmsg=n;draw()}}}
+ else{cast(true);if(!net.su&&t-since>14000&&nmsg!=='x'&&S.scr==='lobby'&&!/non risponde/.test(nmsg)){nmsg='Internet non risponde. Controlla la connessione, continuo a provare…';draw()}
+  if(S.scr==='lobby'||S.scr==='setup')for(let k=S.ids.length-1;k>0;k--)if(t-(last_.get(S.ids[k])??(last_.set(S.ids[k],t),t))>20000){last_.delete(S.ids[k]);S.ids.splice(k,1);S.cfg.names.splice(k,1);draw()}}},4000);
+const sveglia=()=>{if(document.visibilityState==='visible'&&net){net.sveglia();awake()}};document.addEventListener('visibilitychange',sveglia);addEventListener('pageshow',sveglia);addEventListener('online',sveglia);
 function act(a,v,f){if(f<0||!S.pl&&a!=='x')return;const t=f===S.turn&&S.scr==='game',c=S.cfg.mode==='comune';
  if(a==='spin'&&t)spin();else if(a==='key'&&t&&ALL.includes(v))call(v);
  else if(a==='voc'&&t&&canVoc())A.voc();else if(a==='novoc'&&t&&S.phase==='voc')A.novoc();else if(a==='pass'&&t&&['act','cons'].includes(S.phase))A.pass();
@@ -254,7 +301,7 @@ function act(a,v,f){if(f<0||!S.pl&&a!=='x')return;const t=f===S.turn&&S.scr==='g
  else if(a==='say'&&S.scr==='game'&&S.phase==='guess'&&S.who===f){S.pl[f].d=clean(v);say()}
  else if(a==='skip'&&f===0&&S.scr==='game'&&['act','cons','voc'].includes(S.phase))next(S.pl[S.turn].n+' è stato saltato.')}
 const LOC={guess:()=>{if(S.cfg.mode==='comune')E.d={};E.on=false;const b=blanks();E.cur=b.find(i=>!E.d[i])??b[0];send('buzz',{...E.d})},try:()=>{E.on=true;draw()},close:()=>{E.on=false;draw()},back:()=>back(),clear:()=>clearW(),cur:v=>A.cur(v),word:v=>A.word(v),say:()=>{if(full())send('say',{...E.d})}};
-function send(a,v){CODE?conn?.open&&conn.send({a,v}):act(a,v,0)}
+function send(a,v){CODE?net?.manda({id:cid,a,v,n:++tn}):act(a,v,0)}
 function go(a,v){if(CODE&&a==='join')return A.join();if(!S.net||S.scr!=='game'||/quit|stay/.test(a))return A[a]?.(v);if(LOC[a])return LOC[a](v);if(a==='key'&&editing())return type(v);send(a,v)}
 const canVoc=()=>S.phase==='act'&&S.cfg.mode!=='comune'&&[...VOC].some(l=>!S.called.includes(l))&&wall()>=COST&&!((S.cfg.vow==='una'||S.cfg.mode==='ibrida')&&S.bought);
 const hold=()=>{if(S.phase!=='spin')return S.phase;clearTimeout(T);S.msg='Tocca a '+S.pl[S.turn].n;return'act'};
@@ -316,14 +363,14 @@ function game(){const m=S.cfg.mode,p=S.pl[S.turn],g=editing(),mine=!S.net||me===
  else{const sp=S.phase==='spin';c=sp?wheel():mine?`<div class="wbox">${canSpin()?`<button id="b-spin" data-a="spin" aria-label="Gira la ruota">${wheel()}</button>`:'<p class="tip">Le consonanti sono finite: compra una vocale, passa o dai la soluzione.</p><div style="height:60px"></div>'}${m==='comune'?'':btn('voc',canVoc()?'Compra vocale '+eur(COST):S.bought&&wall()>=COST?'Vocale già comprata':'Vocale: servono '+eur(COST),'cn l'+(canVoc()?' go':''),!canVoc())+btn('pass','Passa il turno','cn r')}</div>`:S.phase==='cons'?`<p class="val"><b>${eur(S.val)}</b>a lettera</p>`:'';
   if(S.net&&!CODE&&!mine&&!sp)c+=`<div class="act">${btn('skip','Salta '+esc(p.n),'f')}</div>`}
  const out=S.net&&S.pl[me]?.out,solo=m==='tv'&&!mine,bz=g||S.phase==='buzz'||S.phase==='voc'||other?'':`<div class="bz">${solo&&!out?btn('try','Prova la frase'):btn('guess',out?'Sei fuori per questo round':'Sì, la so!','',out||S.phase==='spin'&&m!=='comune')+(m==='tv'&&!out?btn('try','Prova','sm',S.phase==='spin'):'')}</div>`;
- return`<div class="top"><b>Round ${S.r+1} di ${S.list.length}<small>Bonus risposta ${eur(BON[lvl()])}</small></b>${m==='comune'?`<span class="big" style="font-size:26px">${eur(S.pot)}</span>`:''}${S.quit?`<span class="row">${btn('quit2','Sì, esci','hot')}${btn('stay','No')}</span>`:CODE?'':btn('quit','Esci')}</div>
+ return`<div class="top"><b>Round ${S.r+1} di ${S.list.length}<small>${S.net&&(!net?.su||CODE&&nmsg)?'Collegamento perso, riprovo…':'Bonus risposta '+eur(BON[lvl()])}</small></b>${m==='comune'?`<span class="big" style="font-size:26px">${eur(S.pot)}</span>`:''}${S.quit?`<span class="row">${btn('quit2','Sì, esci','hot')}${btn('stay','No')}</span>`:CODE?'':btn('quit','Esci')}</div>
  <div class="pl">${S.pl.map((q,i)=>`<div class="${i===S.turn?'on':''} ${q.out?'out':''}"><b>${esc(q.n)}</b><em>${eur(q.tot)}</em>${q.out?'<em>Fuori</em>':m!=='comune'?`<em>Round: ${eur(q.pot)}</em>`:''}</div>`).join('')}</div>
  <div class="pg"><section>${board(g)}${g?'<p class="tip">Tocca una casella o una parola per correggerla.</p>':host_(S.msg,S.q)}</section><section>${c}</section></div>${bz}`}
 function rnd(){const w=S.pl[S.win]; return`<p>Round ${S.r+1} di ${S.list.length}</p><h1>${w?esc(w.n)+' vince '+eur(S.gain):'Tutti fuori, nessuno vince'}</h1>${host_(S.last?'È l’ultimo rimasto in piedi: gli altri hanno sbagliato.':w?'Frase indovinata: '+eur(S.won)+' di montepremi più '+eur(S.bon)+' di bonus!':'La frase era questa.',S.q,1)}${board()}<h2>Classifica</h2>${rank()}${CODE?'<p>Il prossimo passo lo avvia chi ha creato la partita.</p>':btn('next',S.r+1<S.list.length?'Prossimo round':'Vedi il risultato finale','go wide')}`}
 function end(){const mx=Math.max(...S.pl.map(p=>p.tot)),w=S.pl.filter(p=>p.tot===mx);
  return`<p>Partita finita</p><h1>${w.length>1?'Pareggio: '+w.map(p=>esc(p.n)).join(', '):esc(w[0].n)+', sei Gabrillante!'}</h1>${host_(w.length>1?'Un pareggio! Qui serve la rivincita.':'Applausi per '+w[0].n+'! '+eur(mx)+' portati a casa.','Grazie a tutti, alla prossima!',1)}<h2>Classifica finale</h2>${rank()}${CODE?'':btn('again','Nuova partita','go wide')}`}
 
-const A={try:()=>tryIt(),net:v=>{S.net=v==='1';if(S.net){S.code??=Array.from({length:5},()=>'ABCDEFGHLMNPRSTUVZ'[Math.random()*18|0]).join('');S.ids=['host'];S.cfg.names=[S.cfg.names[0]]}else{peer?.destroy();peer=null;cs.clear();S.cfg.names=[S.cfg.names[0],'Giocatore 2']}draw()},
+const A={try:()=>tryIt(),net:v=>{S.net=v==='1';if(S.net){S.code??=Array.from({length:5},()=>'ABCDEFGHLMNPRSTUVZ'[Math.random()*18|0]).join('');S.ids=['host'];S.cfg.names=[S.cfg.names[0]]}else{net?.chiudi();net=null;S.cfg.names=[S.cfg.names[0],'Giocatore 2']}draw()},
  room:()=>{S.cfg.names[0]=S.cfg.names[0].trim()||'Giocatore 1';S.scr='lobby';draw();host()},rules:()=>{S.scr='setup';draw()},join:()=>{wr('gr-nome',$('jn').value.trim()||'Ospite');join()},
  buzz:v=>buzz(+v),start,spin,say,guess,back,clear:clearW,next:round,
  key:v=>S.phase==='guess'?type(v):call(v),who:v=>pickWho(+v),cur:v=>{ED().cur=+v;draw()},
