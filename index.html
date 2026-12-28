@@ -59,7 +59,7 @@ input{background:#fff;color:var(--k);padding:8px 12px;width:100%}
 <path d="M88 172L102 150M96 178L106 162M166 172L180 150" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".55"/>
 <g fill="#1b1413"><path d="M73 158C66 132 74 108 92 106C98 94 112 98 116 104C124 90 138 92 142 100C152 88 166 90 172 100C182 92 196 98 198 108C214 104 230 130 227 158L240 100L200 60L100 60L60 100Z"/><path d="M92 100C92 116 104 122 112 116C104 114 104 106 108 98ZM186 94C188 110 200 118 210 112C202 110 200 102 202 94ZM138 92C138 104 146 110 154 106C148 104 148 98 150 90Z"/></g><g fill="none" stroke="#4a3732" stroke-width="4" stroke-linecap="round"><path d="M84 92C80 74 96 60 112 64"/><path d="M100 96C98 80 112 72 124 78"/><path d="M126 58C134 44 150 44 158 56"/><path d="M136 84C138 70 156 66 164 76"/><path d="M172 54C184 40 204 44 206 60"/><path d="M178 84C182 70 200 70 206 82"/><path d="M218 72C232 76 238 92 230 104"/><path d="M66 104C60 116 64 128 72 132"/><path d="M232 122C240 134 236 148 230 152"/></g></g><g transform="translate(20 74) scale(.84)"><g transform="translate(226 300) rotate(-24)"><path d="M-9 34H9L6 118H-6Z" fill="#23262d"/><rect x="-12" y="26" width="24" height="11" rx="3" fill="#ffd23f"/><circle r="26" cy="2" fill="#aeb8bf"/><path d="M-23-8H23M-26 2H26M-23 12H23M-10-22V26M0-24V28M10-22V26" stroke="#707b83" stroke-width="2"/><ellipse cx="-8" cy="-8" rx="7" ry="9" fill="#fff" opacity=".45"/></g>
 <path d="M232 440L226 396L280 386L292 440Z" fill="#8c1631"/><path d="M226 398L223 384L278 374L281 388Z" fill="#fff"/>
-<path d="M224 356C222 346 232 340 246 342C262 338 280 344 280 358C282 372 274 382 252 384C234 386 226 376 224 356Z" fill="#f3c19c"/><path d="M228 352H252M227 363H253M230 374H252" stroke="#dd9d77" stroke-width="4" stroke-linecap="round"/></g></symbol></svg><main id="app"></main>
+<path d="M224 356C222 346 232 340 246 342C262 338 280 344 280 358C282 372 274 382 252 384C234 386 226 376 224 356Z" fill="#f3c19c"/><path d="M228 352H252M227 363H253M230 374H252" stroke="#dd9d77" stroke-width="4" stroke-linecap="round"/></g></symbol></svg><main id="app"><h1>GabriRuota</h1><p>Se resti fermo su questa scritta, stai guardando solo l’anteprima del file: il gioco parte aprendolo dal link di GitHub in Safari o Chrome.</p></main>
 <script>{
 const FR=[
 {"id": 1, "livello": "facile", "aiuto": "In cucina", "frase": "Pasta al forno"},
@@ -175,7 +175,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),eur=n=>n.t
 const base=c=>c.normalize('NFD')[0].toUpperCase(),isL=c=>/[A-Z]/.test(base(c));
 const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let used=rd('gr-usate',[]),S,T,K;
-const fresh=c=>({scr:'setup',cfg:c||{names:['Giocatore 1','Giocatore 2'],mode:'comune',n:5,alt:false,vow:'una',pool:'nuove'}});
+const VER=9,fresh=c=>({ver:VER,scr:'setup',cfg:c||{names:['Giocatore 1','Giocatore 2'],mode:'comune',n:5,alt:false,vow:'una',pool:'nuove'}});
 const wall=()=>S.cfg.mode==='comune'?S.pot:S.pl[S.turn].pot;
 const pay=n=>{S.cfg.mode==='comune'?S.pot+=n:S.pl[S.turn].pot+=n};
 const ph=()=>FR.find(f=>f.id===S.list[S.r]).frase,has=l=>[...ph()].filter(c=>base(c)===l).length;
@@ -195,7 +195,7 @@ function start(){
  for(let r=0;r<c.n;r++){const l=Math.min(2,Math.floor(r*3/c.n));const from=[l,l-1,l+1,l-2,l+2].map(k=>left.filter(f=>f.livello===LV[k])).find(a=>a.length);
   const f=from[Math.random()*from.length|0];left.splice(left.indexOf(f),1);pick.push(f)}
  pick.sort((a,b)=>LV.indexOf(a.livello)-LV.indexOf(b.livello)||a.frase.length-b.frase.length);
- S={net:S.net,code:S.code,ids:S.ids,scr:'game',cfg:c,list:pick.map(f=>f.id),r:-1,rot:0,pl:c.names.map(n=>({n,tot:0}))};round()}
+ S={ver:VER,net:S.net,code:S.code,ids:S.ids,scr:'game',cfg:c,list:pick.map(f=>f.id),r:-1,rot:0,pl:c.names.map(n=>({n,tot:0}))};round()}
 function round(){E={on:false,cur:0,d:{}};S.r++;if(S.r>=S.list.length){S.scr='end';return draw()}
  Object.assign(S,{scr:'game',called:[],till:0,pot:0,turn:S.r%S.pl.length,phase:'act',bought:0,quit:0});
  S.pl.forEach(p=>{p.pot=0;p.out=false;p.d={}});
@@ -338,6 +338,7 @@ app.addEventListener('touchstart',e=>{if(!editing())return;const k=e.target.clos
 app.addEventListener('input',e=>{const t=e.target;if(t.dataset.n)S.cfg.names[t.dataset.n]=t.value;if(t.id==='nr')S.cfg.n=t.value;if(!CODE)wr('gr-partita',S)});
 addEventListener('keydown',e=>{if(S.scr!=='game'||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toUpperCase();
  if(ALL.includes(k)&&k.length===1){if(editing())type(k);else go('key',k)}else if(editing()&&k==='BACKSPACE'){e.preventDefault();back()}});
-const boot=d=>{if(CODE){S=fresh();return draw()}S=d?.scr?d:rd('gr-partita',null);if(!S?.scr)S=fresh();if(!NET)S.net=false;else if(S.scr==='setup'&&S.net===undefined)A.net('1');shown=S.rot||0;if(S.net&&S.scr==='lobby')S.scr='setup';if(S.phase==='spin'){S.phase='act';S.msg='Tocca a '+S.pl[S.turn].n}draw();if(S.phase==='guess'&&S.till)clock();if(S.net&&S.scr!=='setup')host()};
+const boot0=d=>{if(CODE){S=fresh();return draw()}S=d?.scr?d:rd('gr-partita',null);if(S?.ver!==VER||!S.cfg?.names?.length)S=fresh();if(!NET)S.net=false;else if(S.scr==='setup'&&S.net===undefined)A.net('1');shown=S.rot||0;if(S.net&&S.scr==='lobby')S.scr='setup';if(S.phase==='spin'){S.phase='act';S.msg='Tocca a '+S.pl[S.turn].n}draw();if(S.phase==='guess'&&S.till)clock();if(S.net&&S.scr!=='setup')host()};
+const boot=d=>{try{boot0(d)}catch(e){try{localStorage.removeItem('gr-partita')}catch{}S=fresh();if(!NET)S.net=false;draw()}};
 const H=window.claude?.hot;H?.snapshot?.(()=>S);H?.ready?H.ready(boot):boot(H?.data);
 }</script></body></html>
